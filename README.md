@@ -15,33 +15,39 @@ Q(next) = T ⊕ Q   (Q(next) = Q if T = 0, Q(next) = Q' if T = 1)
 <img width="625" height="50" alt="image" src="https://github.com/user-attachments/assets/65034a51-5642-46ac-940a-f7ee975cea9c" />
 
 ## Design / RTL Program
-module up_counter (
-    input  wire       clk,    // clock
-    input  wire       rst,    // asynchronous active-high reset
-    input  wire       en,     // count enable
-    output reg  [3:0] count   // 4-bit count output
+module dff (
+    input  wire clk,   // clock
+    input  wire rst,   // asynchronous active-high reset
+    input  wire D,     // data input
+    output reg  Q      // output
 );
     always @(posedge clk or posedge rst) begin
         if (rst)
-            count <= 4'b0000;
-        else if (en)
-            count <= count + 1'b1;   // increment, wraps 1111 -> 0000
+            Q <= 1'b0;
         else
-            count <= count;          // hold
+            Q <= D;
     end
 endmodule
 
 ## Testbench Program
-module tb7;
-    reg  clk, rst, en;
-    wire [3:0] count;
+module tb5;
+    reg  clk, rst, D, T;
+    wire Qd, Qt;
  
-    // Instantiate the up-counter
-    up_counter uut (
+    // Instantiate the D Flip-Flop
+    dff dff_uut (
         .clk(clk),
         .rst(rst),
-        .en(en),
-        .count(count)
+        .D(D),
+        .Q(Qd)
+    );
+ 
+    // Instantiate the T Flip-Flop
+    tff tff_uut (
+        .clk(clk),
+        .rst(rst),
+        .T(T),
+        .Q(Qt)
     );
  
     // ---- Clock generation: 10 time-unit period ----
@@ -50,40 +56,33 @@ module tb7;
  
     initial begin
         // ---- VCD dump setup ----
-        $dumpfile("up_counter.vcd");   // name of the VCD file to be generated
-        $dumpvars(0, tb7);               // dump all signals in this testbench hierarchy
+        $dumpfile("dff_tff.vcd");   // name of the VCD file to be generated
+        $dumpvars(0, tb5);            // dump all signals in this testbench hierarchy
  
-        $monitor("Time=%0t rst=%b clk=%b en=%b | count=%b (%0d)",
-                  $time, rst, clk, en, count, count);
+        $monitor("Time=%0t rst=%b clk=%b | D=%b Qd=%b | T=%b Qt=%b",
+                  $time, rst, clk, D, Qd, T, Qt);
  
         // ---- Apply asynchronous reset ----
-        rst = 1; en = 0;
+        rst = 1; D = 0; T = 0;
         #7  rst = 0;
  
-        // ---- Disable counting: count should hold at 0 ----
-        @(negedge clk);
-        @(negedge clk);
- 
-        // ---- Enable counting and let it run past overflow ----
-        en = 1;
-        repeat (18) @(negedge clk);   // 18 clocks: 4-bit count wraps around once
- 
-        // ---- Disable again and confirm the count holds ----
-        en = 0;
-        @(negedge clk);
-        @(negedge clk);
+        // ---- Apply test vectors on successive clock edges ----
+        @(negedge clk); D = 1; T = 1;
+        @(negedge clk); D = 0; T = 1;
+        @(negedge clk); D = 1; T = 0;
+        @(negedge clk); D = 0; T = 0;
+        @(negedge clk); D = 1; T = 1;
+        @(negedge clk); D = 1; T = 1;
  
         // ---- Apply reset again mid-simulation ----
-        rst = 1;
-        @(negedge clk);
-        rst = 0; en = 1;
-        repeat (3) @(negedge clk);
+        @(negedge clk); rst = 1;
+        @(negedge clk); rst = 0; D = 1; T = 1;
  
         #20 $finish;
     end
 endmodule
 
-
+        
 
 ## Truth Table
 
